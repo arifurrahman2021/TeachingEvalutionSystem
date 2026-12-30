@@ -1,154 +1,157 @@
-/**
- * 3.2 list.js - List and average
- * Shared localStorage key: "reviews"
- * Fields per review: { id, courseCode, rating, comment }
- */
 (function () {
-  const STORAGE_KEY = "reviews";
+  var STORAGE_KEY = "reviews";
 
-  function getReviews() {
-    if (
-      window.CourseReviewStore &&
-      typeof window.CourseReviewStore.getReviews === "function"
-    ) {
-      return window.CourseReviewStore.getReviews();
-    }
+  var listEl = document.getElementById("reviews-list");
+  var searchInput = document.getElementById("search-input");
+  var avgEl = document.getElementById("average-rating");
+  var avgStarsEl = document.getElementById("average-stars");
+  var countEl = document.getElementById("review-count");
+
+  function readReviews() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
+    } catch (err) {
       return [];
     }
   }
 
-  function ensureListElements() {
-    let listEl = document.getElementById("review-list");
-    let searchEl = document.getElementById("search-course");
-    let avgEl = document.getElementById("average-rating");
-
-    if (listEl && searchEl && avgEl) {
-      return { listEl: listEl, searchEl: searchEl, avgEl: avgEl };
+  function createStarsElement(ratingValue) {
+    var wrapper = document.createElement("span");
+    wrapper.className = "stars-display";
+    wrapper.setAttribute("aria-hidden", "true");
+    var filledCount = Math.round(ratingValue);
+    for (var i = 1; i <= 5; i++) {
+      var star = document.createElement("span");
+      star.className = i <= filledCount ? "star-icon filled" : "star-icon";
+      star.textContent = "\u2605";
+      wrapper.appendChild(star);
     }
-
-    const container =
-      document.getElementById("list-section") || document.body;
-
-    const section = document.createElement("section");
-    section.id = "list-review-wrapper";
-    section.innerHTML =
-      '<h2>Course Reviews</h2>' +
-      '<div>' +
-      '  <label for="search-course">Search by Course Code</label>' +
-      '  <input type="text" id="search-course" placeholder="Filter by course code..." />' +
-      '</div>' +
-      '<p>Average Rating: <strong id="average-rating">N/A</strong></p>' +
-      '<ul id="review-list"></ul>';
-
-    container.appendChild(section);
-
-    return {
-      listEl: document.getElementById("review-list"),
-      searchEl: document.getElementById("search-course"),
-      avgEl: document.getElementById("average-rating")
-    };
+    return wrapper;
   }
 
-  function formatAverage(reviews) {
-    if (!reviews.length) return "N/A";
-    const total = reviews.reduce(function (sum, item) {
-      return sum + Number(item.rating || 0);
-    }, 0);
-    const avg = total / reviews.length;
-    return Number.isInteger(avg) ? String(avg) : avg.toFixed(2).replace(/\.?0+$/, "");
-  }
-
-  function renderReviews() {
-    const els = ensureListElements();
-    const query = els.searchEl ? els.searchEl.value.trim().toLowerCase() : "";
-    const allReviews = getReviews();
-
-    const filtered = query
-      ? allReviews.filter(function (review) {
-          return String(review.courseCode || "")
-            .toLowerCase()
-            .includes(query);
-        })
-      : allReviews;
-
-    if (els.avgEl) {
-      els.avgEl.textContent = formatAverage(filtered);
-    }
-
-    if (!els.listEl) return;
-    els.listEl.innerHTML = "";
-
-    if (!filtered.length) {
-      const emptyItem = document.createElement("li");
-      emptyItem.textContent = "No reviews found.";
-      els.listEl.appendChild(emptyItem);
+  function renderAverage(shownReviews) {
+    if (shownReviews.length === 0) {
+      avgEl.textContent = "0.0";
+      countEl.textContent = "0 reviews shown";
+      avgStarsEl.replaceChildren(createStarsElement(0));
       return;
     }
 
-    filtered.forEach(function (review) {
-      const li = document.createElement("li");
-      li.dataset.reviewId = review.id || "";
-
-      const title = document.createElement("strong");
-      title.textContent = review.courseCode + " — Rating: " + review.rating + "/5";
-
-      const commentP = document.createElement("p");
-      commentP.textContent = review.comment;
-
-      const actions = document.createElement("div");
-
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.textContent = "Edit";
-      editBtn.className = "edit-review-btn";
-      editBtn.dataset.reviewId = review.id || "";
-      editBtn.addEventListener("click", function () {
-        if (typeof window.editReview === "function") {
-          window.editReview(review.id);
-        }
-      });
-
-      const deleteBtn = document.createElement("button");
-      deleteBtn.type = "button";
-      deleteBtn.textContent = "Delete";
-      deleteBtn.className = "delete-review-btn";
-      deleteBtn.dataset.reviewId = review.id || "";
-      deleteBtn.addEventListener("click", function () {
-        if (typeof window.deleteReview === "function") {
-          window.deleteReview(review.id);
-        }
-      });
-
-      actions.appendChild(editBtn);
-      actions.appendChild(deleteBtn);
-
-      li.appendChild(title);
-      li.appendChild(commentP);
-      li.appendChild(actions);
-      els.listEl.appendChild(li);
-    });
-  }
-
-  window.renderReviews = renderReviews;
-
-  function initList() {
-    const els = ensureListElements();
-    if (els.searchEl && els.searchEl.dataset.bound !== "true") {
-      els.searchEl.dataset.bound = "true";
-      els.searchEl.addEventListener("input", renderReviews);
+    var total = 0;
+    for (var i = 0; i < shownReviews.length; i++) {
+      total += Number(shownReviews[i].rating) || 0;
     }
-    window.addEventListener("reviewsUpdated", renderReviews);
-    renderReviews();
+    var avg = total / shownReviews.length;
+    avgEl.textContent = avg.toFixed(1);
+    countEl.textContent =
+      shownReviews.length === 1
+        ? "1 review shown"
+        : shownReviews.length + " reviews shown";
+    avgStarsEl.replaceChildren(createStarsElement(avg));
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initList);
-  } else {
-    initList();
+  function renderEmptyState(hasAnyReviews, query) {
+    var box = document.createElement("div");
+    box.className = "empty-state";
+
+    var title = document.createElement("p");
+    title.className = "empty-state-title";
+    title.textContent = hasAnyReviews
+      ? "No matching courses found"
+      : "No course reviews yet";
+
+    var desc = document.createElement("p");
+    desc.className = "empty-state-desc";
+    desc.textContent = hasAnyReviews
+      ? 'No reviews match "' + query + '". Try another course code.'
+      : "Be the first CSE student to rate a course above.";
+
+    box.appendChild(title);
+    box.appendChild(desc);
+    listEl.replaceChildren(box);
   }
+
+  function createReviewCard(review) {
+    var card = document.createElement("article");
+    card.className = "card review-card";
+    card.setAttribute("data-id", review.id);
+
+    var top = document.createElement("div");
+    top.className = "review-top";
+
+    var courseBadge = document.createElement("span");
+    courseBadge.className = "course-pill";
+    courseBadge.textContent = review.courseCode;
+
+    var ratingBadge = document.createElement("div");
+    ratingBadge.className = "review-rating-badge";
+    ratingBadge.appendChild(createStarsElement(review.rating));
+
+    var ratingText = document.createElement("span");
+    ratingText.textContent = review.rating + " / 5";
+    ratingBadge.appendChild(ratingText);
+
+    top.appendChild(courseBadge);
+    top.appendChild(ratingBadge);
+
+    var commentEl = document.createElement("p");
+    commentEl.className = "review-comment";
+    commentEl.textContent = review.comment;
+
+    var actions = document.createElement("div");
+    actions.className = "review-actions";
+
+    var editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn btn-secondary btn-sm";
+    editBtn.setAttribute("data-action", "edit");
+    editBtn.textContent = "Edit";
+
+    var deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger btn-sm";
+    deleteBtn.setAttribute("data-action", "delete");
+    deleteBtn.textContent = "Delete";
+
+    actions.appendChild(editBtn);
+    actions.appendChild(deleteBtn);
+
+    card.appendChild(top);
+    card.appendChild(commentEl);
+    card.appendChild(actions);
+
+    return card;
+  }
+
+  function render() {
+    var allReviews = readReviews();
+    var query = searchInput.value.trim().toUpperCase();
+
+    var shownReviews = query
+      ? allReviews.filter(function (r) {
+          return String(r.courseCode || "").toUpperCase().indexOf(query) !== -1;
+        })
+      : allReviews;
+
+    renderAverage(shownReviews);
+
+    if (shownReviews.length === 0) {
+      renderEmptyState(allReviews.length > 0, query);
+      return;
+    }
+
+    var fragment = document.createDocumentFragment();
+    for (var i = 0; i < shownReviews.length; i++) {
+      fragment.appendChild(createReviewCard(shownReviews[i]));
+    }
+    listEl.replaceChildren(fragment);
+  }
+
+  document.addEventListener("reviews-changed", render);
+  searchInput.addEventListener("input", render);
+
+  render();
 })();

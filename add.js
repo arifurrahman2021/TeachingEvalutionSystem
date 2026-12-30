@@ -1,143 +1,100 @@
-/**
- * 3.1 add.js - Write a review
- * Shared localStorage key: "reviews"
- * Fields per review: { id, courseCode, rating, comment }
- */
 (function () {
-  const STORAGE_KEY = "reviews";
+  var STORAGE_KEY = "reviews";
 
-  function getReviews() {
+  var form = document.getElementById("review-form");
+  var courseInput = document.getElementById("course-code");
+  var ratingInput = document.getElementById("rating-input");
+  var commentInput = document.getElementById("comment-input");
+  var errorEl = document.getElementById("form-error");
+  var successEl = document.getElementById("form-success");
+  var starButtons = Array.prototype.slice.call(
+    document.querySelectorAll("#review-form .star-btn")
+  );
+
+  function readReviews() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
+    } catch (err) {
       return [];
     }
   }
 
-  function saveReviews(reviews) {
+  function writeReviews(reviews) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews));
   }
 
-  function notifyUpdate() {
-    if (typeof window.renderReviews === "function") {
-      window.renderReviews();
-    }
-    window.dispatchEvent(new CustomEvent("reviewsUpdated"));
-  }
-
-  // Expose shared store helpers for list.js and change.js
-  window.CourseReviewStore = {
-    STORAGE_KEY: STORAGE_KEY,
-    getReviews: getReviews,
-    saveReviews: saveReviews,
-    notifyUpdate: notifyUpdate
-  };
-
-  function ensureFormElements() {
-    let form = document.getElementById("review-form");
-    if (form) {
-      form.setAttribute("novalidate", "novalidate");
-      return {
-        form: form,
-        courseInput: document.getElementById("course-code"),
-        ratingInput: document.getElementById("rating"),
-        commentInput: document.getElementById("comment"),
-        messageEl: document.getElementById("form-message")
-      };
-    }
-
-    const container =
-      document.getElementById("add-section") || document.body;
-
-    const section = document.createElement("section");
-    section.id = "add-review-wrapper";
-    section.innerHTML =
-      '<h2>Write a Review</h2>' +
-      '<form id="review-form" novalidate>' +
-      '  <div>' +
-      '    <label for="course-code">Course Code</label>' +
-      '    <input type="text" id="course-code" name="courseCode" placeholder="e.g. CSE474" required />' +
-      '  </div>' +
-      '  <div>' +
-      '    <label for="rating">Rating (1 to 5)</label>' +
-      '    <input type="number" id="rating" name="rating" min="1" max="5" step="1" placeholder="1-5" required />' +
-      '  </div>' +
-      '  <div>' +
-      '    <label for="comment">Comment</label>' +
-      '    <textarea id="comment" name="comment" rows="3" placeholder="Write a short comment..." required></textarea>' +
-      '  </div>' +
-      '  <button type="submit">Submit Review</button>' +
-      '  <p id="form-message" role="alert" aria-live="polite"></p>' +
-      '</form>';
-
-    container.appendChild(section);
-
-    return {
-      form: document.getElementById("review-form"),
-      courseInput: document.getElementById("course-code"),
-      ratingInput: document.getElementById("rating"),
-      commentInput: document.getElementById("comment"),
-      messageEl: document.getElementById("form-message")
-    };
-  }
-
-  function showMessage(el, text, isError) {
-    if (!el) return;
-    el.textContent = text;
-    el.style.color = isError ? "#b91c1c" : "#15803d";
-  }
-
-  function initAddForm() {
-    const els = ensureFormElements();
-    if (!els.form || els.form.dataset.bound === "true") return;
-    els.form.dataset.bound = "true";
-
-    els.form.addEventListener("submit", function (event) {
-      event.preventDefault();
-
-      const courseCode = els.courseInput ? els.courseInput.value.trim() : "";
-      const ratingRaw = els.ratingInput ? els.ratingInput.value.trim() : "";
-      const comment = els.commentInput ? els.commentInput.value.trim() : "";
-
-      if (!courseCode || !ratingRaw || !comment) {
-        showMessage(
-          els.messageEl,
-          "All fields (course code, rating, and comment) are required.",
-          true
-        );
-        return;
-      }
-
-      const rating = Number(ratingRaw);
-      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
-        showMessage(
-          els.messageEl,
-          "Invalid rating: rating must be between 1 and 5.",
-          true
-        );
-        return;
-      }
-
-      const reviews = getReviews();
-      reviews.push({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-        courseCode: courseCode,
-        rating: rating,
-        comment: comment
-      });
-
-      saveReviews(reviews);
-      els.form.reset();
-      showMessage(els.messageEl, "Review added successfully.", false);
-      notifyUpdate();
+  function updateStars(value) {
+    var num = Number(value);
+    var validInt = Number.isFinite(num) && num >= 1 && num <= 5 ? Math.round(num) : 0;
+    starButtons.forEach(function (btn) {
+      var btnVal = Number(btn.getAttribute("data-value"));
+      var active = validInt > 0 && btnVal <= validInt;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAddForm);
-  } else {
-    initAddForm();
+  function showError(msg) {
+    errorEl.textContent = msg;
+    successEl.textContent = "";
   }
+
+  function showSuccess(msg) {
+    successEl.textContent = msg;
+    errorEl.textContent = "";
+  }
+
+  starButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var val = btn.getAttribute("data-value");
+      ratingInput.value = val;
+      updateStars(val);
+      errorEl.textContent = "";
+    });
+  });
+
+  ratingInput.addEventListener("input", function () {
+    updateStars(ratingInput.value);
+    if (errorEl.textContent) {
+      errorEl.textContent = "";
+    }
+  });
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    var courseCode = courseInput.value.trim().toUpperCase();
+    var ratingRaw = ratingInput.value.trim();
+    var comment = commentInput.value.trim();
+
+    if (!courseCode || !ratingRaw || !comment) {
+      showError("All fields are required. Please enter a course code, rating, and comment.");
+      return;
+    }
+
+    var rating = Number(ratingRaw);
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+      showError("Invalid rating: please enter a number between 1 and 5.");
+      return;
+    }
+
+    var reviews = readReviews();
+    var newReview = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      courseCode: courseCode,
+      rating: rating,
+      comment: comment
+    };
+
+    reviews.unshift(newReview);
+    writeReviews(reviews);
+
+    form.reset();
+    updateStars(0);
+    showSuccess("Review posted for " + courseCode + ".");
+    document.dispatchEvent(new CustomEvent("reviews-changed"));
+  });
 })();

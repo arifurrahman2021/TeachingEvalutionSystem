@@ -1,3 +1,4 @@
+// Task 3.3: Edit and delete reviews (Suchana Jaman Esha)
 (function () {
   var STORAGE_KEY = "reviews";
   var listEl = document.getElementById("reviews-list");
@@ -92,6 +93,22 @@
     form.appendChild(commentField);
     form.appendChild(errorEl);
     form.appendChild(actions);
+
+    form.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        document.dispatchEvent(new CustomEvent("reviews-changed"));
+      }
+    });
+
+    function clearEditError() {
+      if (errorEl.textContent) {
+        errorEl.textContent = "";
+      }
+    }
+
+    ratingInput.addEventListener("input", clearEditError);
+    commentInput.addEventListener("input", clearEditError);
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
